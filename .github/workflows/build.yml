@@ -1,0 +1,122 @@
+# Mỗi lần đẩy mã lên: chạy test trên Ubuntu và Windows, đóng gói bản Windows, cài thử rồi gỡ.
+# Đẩy một nhãn dạng v0.3.0 thì có thêm một bản phát hành kèm file cài cho Windows.
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  ubuntu:
+    name: Test ${{ matrix.os }}, Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.14" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Thư viện hệ thống và font
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1 fonts-noto-core fonts-noto-mono
+      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pytest
+      - name: Cài rồi gỡ như người dùng
+        run: bash install.sh && ~/.local/bin/ssql --version && bash uninstall.sh
+
+  windows:
+    name: Test Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m pytest
+        env:
+          QT_QPA_FONTDIR: C:\Windows\Fonts
+
+  package:
+    name: Đóng gói cho Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: "**/requirements.txt"
+      - run: python -m pip install -r requirements.txt -r packaging/windows/requirements.txt
+      - name: Đóng gói, rồi mở thử bản vừa đóng gói
+        run: python packaging/windows/build.py
+      - name: Cài, mở thử bản đã cài, rồi gỡ
+        shell: pwsh
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\sSQL"
+          $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          Start-Process (Get-Item dist\sSQL-*-setup.exe) -ArgumentList $quiet -Wait
+          $check = Start-Process "$app\sSQL.exe" -ArgumentList '--check', "$PWD\build\check-installed" -Wait -PassThru
+          Get-Content build\check-installed\ket-qua.txt -Encoding utf8
+          if ($check.ExitCode) { throw "bản đã cài chạy không đúng, mã $($check.ExitCode)" }
+          Start-Process "$app\unins000.exe" -ArgumentList $quiet -Wait
+          if (Test-Path "$app\sSQL.exe") { throw 'gỡ xong mà sSQL.exe vẫn còn' }
+      - name: Giữ ảnh chụp và kết quả mở thử
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mo-thu
+          path: build/check*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/sSQL-*
+          if-no-files-found: error
+
+  release:
+    name: Phát hành
+    if: github.ref_type == 'tag'
+    needs: [ubuntu, windows, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+          path: dist
+      - name: Tạo bản phát hành
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum sSQL-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "sSQL ${GITHUB_REF_NAME#v}" --generate-notes -- *

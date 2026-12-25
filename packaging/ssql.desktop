@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=sSQL
+GenericName=Oracle SQL và PL/SQL
+Comment=Chạy SQL, sửa và biên dịch PL/SQL trên Oracle
+Exec=@EXEC@ %F
+Icon=ssql
+Terminal=false
+Categories=Development;Database;
+Keywords=ssql;sql;plsql;oracle;database;
+MimeType=application/sql;
+StartupWMClass=ssql
