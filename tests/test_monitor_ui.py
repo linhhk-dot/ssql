@@ -1178,7 +1178,7 @@ def test_tile_shortens_its_words_to_the_room(app):
 
 def test_legend_wraps_instead_of_being_cut(app):
     chart = TimeChart("Thử", [Series(key, f"Mục thứ {key}", "chart_blue") for key in "abcdef"], stacked=True)
-    chart.add(0, dict.fromkeys("abcdef", 1234.0))
+    chart.add(1_800_000_000, dict.fromkeys("abcdef", 1234.0))
     metrics = QFontMetrics(chart._fonts()[0])
     for width in range(230, 1400, 45):
         chart.resize(width, 200)

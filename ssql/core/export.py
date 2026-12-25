@@ -12,9 +12,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Iterable, Sequence
 
-DATE_FORMAT = "%d/%m/%Y"
 EXCEL_MAX_ROWS = 1_048_575  # chưa tính dòng tiêu đề
 EXCEL_MAX_TEXT = 32_767
+
+
+def _day(value: dt.date) -> str:
+    """Không dùng %Y: Python dưới 3.14 trên Linux viết năm 1 là "1" chứ không phải "0001"."""
+    return f"{value.day:02d}/{value.month:02d}/{value.year:04d}"
 
 
 def format_value(value) -> str:
@@ -24,14 +28,14 @@ def format_value(value) -> str:
     if isinstance(value, str):
         return value
     if isinstance(value, dt.datetime):
-        text = value.strftime(DATE_FORMAT)
+        text = _day(value)
         if value.time() != dt.time():
             text += value.strftime(" %H:%M:%S")
         if value.microsecond:
             text += f".{value.microsecond:06d}".rstrip("0")
         return text
     if isinstance(value, dt.date):
-        return value.strftime(DATE_FORMAT)
+        return _day(value)
     if isinstance(value, Decimal):
         return format(value, "f")
     if isinstance(value, (bytes, bytearray)):
@@ -63,9 +67,10 @@ def sql_literal(value) -> str:
     if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
         return format_value(value)
     if isinstance(value, dt.datetime):
+        text = value.replace(tzinfo=None).isoformat(" ")
         if value.microsecond:
-            return f"TO_TIMESTAMP('{value:%Y-%m-%d %H:%M:%S.%f}', 'YYYY-MM-DD HH24:MI:SS.FF6')"
-        return f"TO_DATE('{value:%Y-%m-%d %H:%M:%S}', 'YYYY-MM-DD HH24:MI:SS')"
+            return f"TO_TIMESTAMP('{text}', 'YYYY-MM-DD HH24:MI:SS.FF6')"
+        return f"TO_DATE('{text}', 'YYYY-MM-DD HH24:MI:SS')"
     return "'" + format_value(value).replace("'", "''") + "'"
 
 

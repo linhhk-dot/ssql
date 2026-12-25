@@ -25,6 +25,16 @@ def private_folders(tmp_path, monkeypatch):
         monkeypatch.setenv(data, str(tmp_path / "data"))
 
 
+@pytest.fixture(autouse=True)
+def errors_in_handlers(monkeypatch):
+    """Hàm xử lý sự kiện ném lỗi thì PyQt dừng cả tiến trình, không ai biết vì sao. Ở đây chỉ test đó hỏng, kèm chỗ sai."""
+    caught = []
+    monkeypatch.setattr("sys.excepthook", lambda kind, error, trace: caught.append(error))
+    yield
+    if caught:
+        raise caught[0]
+
+
 def client_folder(folder, machine=0x8664):
     """Thư mục mà ứng dụng nhận là Instant Client trên hệ đang chạy; ``machine`` là loại máy ghi trong file DLL của Windows."""
     from ssql import system

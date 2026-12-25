@@ -80,6 +80,7 @@ def test_literals_of_other_types():
     assert sql_literal(Decimal("1.50")) == "1.50" and sql_literal(True) == "'True'"
     assert sql_literal(dt.datetime(2026, 12, 25, 1, 2, 3, 4)) == "TO_TIMESTAMP('2026-12-25 01:02:03.000004', 'YYYY-MM-DD HH24:MI:SS.FF6')"
     assert sql_literal(b"\x01") == "'01'"
+    assert sql_literal(dt.datetime(1, 1, 1)) == "TO_DATE('0001-01-01 00:00:00', 'YYYY-MM-DD HH24:MI:SS')"
 
 
 def test_values_excel_cannot_hold(tmp_path):

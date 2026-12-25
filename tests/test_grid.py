@@ -234,7 +234,7 @@ def test_export_runs_in_the_background(make, tmp_path, wait, monkeypatch, messag
     assert "đang xuất…" in grid.status.text() and not grid.save.isEnabled()
     hold.set()
     wait(lambda: said)
-    assert said == [f"Đã xuất 3 dòng ra {tmp_path}/ket_qua.csv"] and grid.save.isEnabled() and not messages
+    assert said == [f"Đã xuất 3 dòng ra {tmp_path / 'ket_qua.csv'}"] and grid.save.isEnabled() and not messages
     assert (tmp_path / "ket_qua.csv").read_text("utf-8-sig").splitlines()[1] == "1.50,Đơn hàng,25/12/2026 08:05:00,01FF"
 
 
