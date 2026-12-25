@@ -15,7 +15,8 @@ def used_by_the_driver():
             "import oracledb\n"
             "try: oracledb.connect(user='x', password='x', dsn='127.0.0.1:1/x')\n"
             "except oracledb.Error: pass\n"
-            "print(*(name for name, module in sys.modules.items() if name not in before and getattr(module, '__spec__', None)))")
+            "specs = [getattr(module, '__spec__', None) for name, module in sys.modules.items() if name not in before]\n"
+            "print(*sorted({spec.name for spec in specs if spec}))")
     return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split()
 
 

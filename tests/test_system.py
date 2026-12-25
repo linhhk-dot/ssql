@@ -60,7 +60,7 @@ def test_folders(monkeypatch, tmp_path, on_windows, wanted):
         monkeypatch.delenv(name)
     assert (config.config_dir(), config.data_dir()) == tuple(tmp_path / "nhà của tôi" / folder / "ssql" for folder in wanted)
     shown = system.short_path(config.config_dir())
-    assert shown == str(config.config_dir()) if on_windows else shown == "~/.config/ssql"
+    assert shown == (str(config.config_dir()) if on_windows else str(Path("~/.config/ssql")))
 
 
 # --- File
